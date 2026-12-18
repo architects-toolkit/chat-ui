@@ -1,5 +1,9 @@
 name: Deploy demo to GitHub Pages
 
+# First-time prerequisite: enable Pages in repository Settings → Pages with
+# "Build and deployment" source set to "GitHub Actions". GitHub does not allow
+# the workflow GITHUB_TOKEN to initialize a previously unconfigured Pages site.
+
 on:
   push:
     branches: [main]
