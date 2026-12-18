@@ -412,6 +412,15 @@ a.cui-ref-title:hover { text-decoration: underline; }
 .chat-ui[data-processing='true'] .cui-send { display: none; }
 .chat-ui[data-processing='true'] .cui-cancel { display: block; }
 .cui-send:disabled, .cui-input:disabled, .cui-attach:disabled { opacity: 0.5; cursor: default; }
+.chat-ui button:focus-visible,
+.chat-ui textarea:focus-visible,
+.chat-ui input:focus-visible,
+.chat-ui select:focus-visible,
+.chat-ui summary:focus-visible,
+.chat-ui a:focus-visible {
+  outline: calc(var(--cui-border-width) + 1px) solid var(--cui-accent);
+  outline-offset: 2px;
+}
 @media (prefers-reduced-motion: reduce) {
   .chat-ui *, .chat-ui *::before, .chat-ui *::after {
     animation-duration: 0.01ms !important;

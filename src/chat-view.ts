@@ -56,6 +56,24 @@ function el(doc: Document, tag: string, cls?: string, text?: string): HTMLElemen
     return node;
 }
 
+/*
+ * Visually hidden text must remain hidden even when the host uses
+ * `unstyled`, so these inline properties are structural accessibility
+ * rather than part of the themeable stylesheet.
+ */
+function visuallyHidden<T extends HTMLElement>(node: T): T {
+    node.style.position = 'absolute';
+    node.style.width = '1px';
+    node.style.height = '1px';
+    node.style.padding = '0';
+    node.style.margin = '-1px';
+    node.style.overflow = 'hidden';
+    node.style.clip = 'rect(0, 0, 0, 0)';
+    node.style.whiteSpace = 'nowrap';
+    node.style.border = '0';
+    return node;
+}
+
 const partKey = (message: ChatMessage): string => message.domKey ?? message.id;
 
 const compactNumber = (n: number): string =>
@@ -124,11 +142,37 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
     root.dataset.processing = 'false';
 
     const statusBar = el(doc, 'div', 'cui-status');
+    statusBar.setAttribute('role', 'status');
+    statusBar.setAttribute('aria-live', 'polite');
+    statusBar.setAttribute('aria-atomic', 'true');
+
+    const announcements = visuallyHidden(el(doc, 'div', 'cui-sr-only'));
+    announcements.dataset.cuiLive = 'true';
+    announcements.setAttribute('aria-live', 'polite');
+    announcements.setAttribute('aria-atomic', 'true');
+    let announcementCount = 0;
+    const announce = (text: string): void => {
+        // Alternate an invisible zero-width suffix so consecutive identical
+        // turn announcements still produce a DOM text mutation.
+        announcementCount += 1;
+        announcements.textContent = text + '\u200b'.repeat(announcementCount % 2);
+    };
+    const announceTurnTransition = (before: ChatMessage, after: ChatMessage): void => {
+        if (before.status === after.status || after.role === 'user') return;
+        if (after.status === 'done') announce('Assistant response complete');
+        else if (after.status === 'error') announce('Assistant response failed');
+    };
 
     const contextCard = el(doc, 'div', 'cui-context-card');
     const contextLabel = el(doc, 'span', '', 'Context');
     const contextMeter = el(doc, 'div', 'cui-context-meter');
+    contextMeter.setAttribute('role', 'progressbar');
+    contextMeter.setAttribute('aria-label', 'Context usage');
+    contextMeter.setAttribute('aria-valuemin', '0');
+    contextMeter.setAttribute('aria-valuemax', '100');
+    contextMeter.setAttribute('aria-valuenow', '0');
     const contextFill = el(doc, 'i') as HTMLElement;
+    contextFill.setAttribute('aria-hidden', 'true');
     contextMeter.appendChild(contextFill);
     const contextValue = el(doc, 'span');
     contextCard.append(contextLabel, contextMeter, contextValue);
@@ -136,7 +180,10 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
     const messagesWrap = el(doc, 'div', 'cui-messages-wrap');
     const messages = el(doc, 'div', 'cui-messages');
     messages.setAttribute('role', 'log');
-    messages.setAttribute('aria-live', 'polite');
+    messages.setAttribute('aria-label', 'Conversation');
+    // Streaming token deltas are not useful as live-region announcements;
+    // turn completion is announced once through `announcements` instead.
+    messages.setAttribute('aria-live', 'off');
     const jump = el(doc, 'button', 'cui-jump', '↓ Latest') as HTMLButtonElement;
     jump.type = 'button';
     messagesWrap.append(messages, jump);
@@ -156,6 +203,7 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
     input.className = 'cui-input';
     input.rows = 1;
     input.placeholder = options.placeholder ?? 'Type a message…';
+    input.setAttribute('aria-label', 'Message input');
     const modelSelect = doc.createElement('select');
     modelSelect.className = 'cui-model';
     modelSelect.hidden = true;
@@ -163,6 +211,7 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
     const attach = el(doc, 'button', 'cui-attach', '📎') as HTMLButtonElement;
     attach.type = 'button';
     attach.hidden = !attachmentsEnabled;
+    attach.setAttribute('aria-label', 'Attach files');
     const send = el(doc, 'button', 'cui-send', 'Send') as HTMLButtonElement;
     send.type = 'button';
     const cancel = el(doc, 'button', 'cui-cancel', 'Stop') as HTMLButtonElement;
@@ -178,7 +227,7 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
         if (features.attachmentAccept) fileInput.accept = features.attachmentAccept;
     }
     composer.append(modelSelect, input, attach, send, cancel, ...(fileInput ? [fileInput] : []));
-    root.append(statusBar, contextCard, messagesWrap, queuePanel, quote, attachStrip, composer);
+    root.append(statusBar, contextCard, messagesWrap, queuePanel, quote, attachStrip, composer, announcements);
     container.appendChild(root);
 
     const byKey = new Map<string, MessageEntry>();
@@ -286,7 +335,9 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
                 chip.appendChild(img);
             } else {
                 const icon = kind === 'audio' ? '🔊' : kind === 'video' ? '🎬' : '📄';
-                chip.appendChild(el(doc, 'span', 'cui-attachment-icon', icon));
+                const iconEl = el(doc, 'span', 'cui-attachment-icon', icon);
+                iconEl.setAttribute('aria-hidden', 'true');
+                chip.appendChild(iconEl);
             }
             chip.appendChild(el(doc, 'span', 'cui-attachment-name', attachmentNameOf(item)));
             const rm = el(doc, 'button', 'cui-attachment-rm', '✕') as HTMLButtonElement;
@@ -382,7 +433,10 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
             const item = el(doc, 'li', 'cui-task-step');
             item.dataset.status = step.status ?? 'pending';
             const glyphs = { pending: '○', active: '▸', done: '✓', error: '✕' } as const;
-            item.appendChild(el(doc, 'span', 'cui-task-icon', glyphs[item.dataset.status as keyof typeof glyphs] ?? '○'));
+            const icon = el(doc, 'span', 'cui-task-icon', glyphs[item.dataset.status as keyof typeof glyphs] ?? '○');
+            icon.setAttribute('role', 'img');
+            icon.setAttribute('aria-label', item.dataset.status ?? 'pending');
+            item.appendChild(icon);
             const labelWrap = el(doc, 'span', 'cui-task-label', step.label);
             item.appendChild(labelWrap);
             if (step.detail) item.appendChild(el(doc, 'span', 'cui-task-detail', step.detail));
@@ -429,6 +483,7 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
             field.type = 'text';
             field.className = 'cui-card-input';
             field.placeholder = data?.placeholder ?? 'Type an answer…';
+            field.setAttribute('aria-label', 'Answer');
             field.disabled = !canAnswer;
             const btn = el(doc, 'button', '', data?.submitLabel ?? 'Send') as HTMLButtonElement;
             btn.type = 'button';
@@ -491,6 +546,7 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
         if (data?.label) row.appendChild(el(doc, 'span', 'cui-card-label', data.label));
         const select = doc.createElement('select');
         select.className = 'cui-model';
+        select.setAttribute('aria-label', data?.label ?? 'Model');
         for (const raw of data?.options ?? []) {
             const m = normalizeModel(raw);
             const opt = doc.createElement('option');
@@ -658,8 +714,14 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
         ) {
             const row = el(doc, 'div', 'cui-subagent-progressrow');
             const meter = el(doc, 'div', 'cui-subagent-progress');
+            meter.setAttribute('role', 'progressbar');
+            meter.setAttribute('aria-label', `${name ?? id ?? 'Subagent run'} progress`);
+            meter.setAttribute('aria-valuemin', '0');
+            meter.setAttribute('aria-valuemax', '100');
             const fill = el(doc, 'i') as HTMLElement;
+            fill.setAttribute('aria-hidden', 'true');
             const pct = progress.total > 0 ? Math.max(0, Math.min(100, (progress.done / progress.total) * 100)) : 0;
+            meter.setAttribute('aria-valuenow', String(Math.round(pct)));
             fill.style.width = `${pct}%`;
             meter.appendChild(fill);
             row.append(meter, el(doc, 'span', 'cui-subagent-progress-label', `${progress.done}/${progress.total}`));
@@ -768,7 +830,10 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
                 const level: EvidenceLevel = part.level ?? 'info';
                 node.dataset.level = level;
                 const icons: Record<EvidenceLevel, string> = { info: 'ℹ', warning: '⚠', error: '✕' };
-                node.appendChild(el(doc, 'span', 'cui-evidence-icon', icons[level]));
+                const icon = el(doc, 'span', 'cui-evidence-icon', icons[level]);
+                icon.setAttribute('role', 'img');
+                icon.setAttribute('aria-label', level);
+                node.appendChild(icon);
                 const body = el(doc, 'span', 'cui-evidence-body');
                 body.appendChild(el(doc, 'span', 'cui-evidence-text', part.text));
                 if (part.detail) body.appendChild(el(doc, 'span', 'cui-evidence-detail', part.detail));
@@ -780,9 +845,14 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
                 if (part.callId) node.dataset.callid = part.callId;
                 const header = el(doc, 'div', 'cui-tool-name');
                 const status = part.status ?? 'done';
-                if (status === 'pending') header.appendChild(el(doc, 'span', 'cui-tool-queued'));
-                else if (status === 'running') header.appendChild(el(doc, 'span', 'cui-tool-spinner'));
-                else header.appendChild(el(doc, 'span', 'cui-tool-glyph', status === 'error' ? '✕' : '✓'));
+                const glyph = status === 'pending'
+                    ? el(doc, 'span', 'cui-tool-queued')
+                    : status === 'running'
+                      ? el(doc, 'span', 'cui-tool-spinner')
+                      : el(doc, 'span', 'cui-tool-glyph', status === 'error' ? '✕' : '✓');
+                glyph.setAttribute('role', 'img');
+                glyph.setAttribute('aria-label', status);
+                header.appendChild(glyph);
                 header.appendChild(el(doc, 'span', 'cui-tool-title', part.title ?? part.name));
                 node.appendChild(header);
                 if (part.args) node.appendChild(el(doc, 'pre', '', part.args));
@@ -795,7 +865,10 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
                 const caption = part.summary ?? part.title;
                 if (caption || part.name) {
                     const header = el(doc, 'div', 'cui-tool-result-name');
-                    header.appendChild(el(doc, 'span', 'cui-tool-glyph', part.isError ? '✕' : '✓'));
+                    const glyph = el(doc, 'span', 'cui-tool-glyph', part.isError ? '✕' : '✓');
+                    glyph.setAttribute('role', 'img');
+                    glyph.setAttribute('aria-label', part.isError ? 'error' : 'done');
+                    header.appendChild(glyph);
                     header.appendChild(el(doc, 'span', 'cui-tool-title', caption ?? part.name!));
                     node.appendChild(header);
                 }
@@ -882,6 +955,7 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
                 const b = el(doc, 'button', '', label) as HTMLButtonElement;
                 b.type = 'button';
                 b.title = title;
+                b.setAttribute('aria-label', title);
                 b.addEventListener('click', onClick);
                 row.appendChild(b);
             };
@@ -961,6 +1035,7 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
             const entry = byKey.get(domKey);
             if (!entry) return;
             const merged: ChatMessage = { ...entry.message, ...patch };
+            announceTurnTransition(entry.message, merged);
             addMessage(merged);
         },
         addInteraction(interaction) {
@@ -970,6 +1045,7 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
             const entry = byKey.get(domKey);
             if (!entry) return;
             const merged: ChatMessage = { ...entry.message, ...interactionPatchToMessage(patch) };
+            announceTurnTransition(entry.message, merged);
             addMessage(merged);
         },
         appendDelta(domKey, delta) {
@@ -1048,6 +1124,7 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
             if (!usage) return;
             const pct = Math.max(0, Math.min(100, Math.round(usage.percent)));
             contextFill.style.width = `${pct}%`;
+            contextMeter.setAttribute('aria-valuenow', String(pct));
             contextValue.textContent = usage.elapsedMs != null
                 ? `${pct}% · ${Math.round(usage.elapsedMs / 1000)}s`
                 : `${pct}%`;
