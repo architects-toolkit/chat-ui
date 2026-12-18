@@ -13,6 +13,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Competitive-positioning and native-webview integration documentation.
 - Accessibility semantics for status updates, settled-turn announcements, progress meters, icon-only controls, labeled inputs, decorative/status icons, and keyboard focus visibility.
 
+### Fixed
+
+- Vanilla demo queue controls now mutate the same backing queue they render.
+- Cancelling the vanilla demo stream now invalidates and clears pending stream ticks.
+- Markdown task-list checkboxes are wrapped in their visible labels so assistive technology exposes meaningful names.
+
 ## [0.1.0] - 2026-11-04
 
 ### Added

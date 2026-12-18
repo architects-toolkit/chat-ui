@@ -22,7 +22,11 @@
     ];
 
     // A mock transport: echoes user text, then streams a canned reply.
-    const queue = [];
+    // The transport owns the queue backing array and the stream lifecycle;
+    // the view only renders snapshots/commands handed across that boundary.
+    const queue = [{ id: 'q1', text: 'Tell me about context cards' }];
+    let streamGeneration = 0;
+    let streamTimer;
     const transport = {
       send({ text, attachments }) {
         // Canonical v2 vocabulary: domain object → CanonicalInteraction → view.
@@ -44,11 +48,13 @@
           id: key, domKey: key, role: 'assistant', status: 'streaming',
           parts: [{ type: 'markdown', text: '' }],
         });
+        const generation = ++streamGeneration;
         let i = 0;
         const tick = () => {
+          if (generation !== streamGeneration) return;
           if (i < STREAMED.length) {
             view.appendDelta(key, STREAMED[i++]);
-            setTimeout(tick, 350);
+            streamTimer = setTimeout(tick, 350);
           } else {
             view.updateMessage(key, {
               status: 'done',
@@ -60,11 +66,20 @@
             });
             view.setProcessing(false);
             view.setStatus('Ready');
+            streamTimer = undefined;
           }
         };
         tick();
       },
-      cancel() { view.setProcessing(false); view.setStatus('Cancelled'); },
+      cancel() {
+        streamGeneration += 1;
+        if (streamTimer !== undefined) {
+          clearTimeout(streamTimer);
+          streamTimer = undefined;
+        }
+        view.setProcessing(false);
+        view.setStatus('Cancelled');
+      },
       editQueued(id, text) { const q = queue.find(x => x.id === id); if (q) { q.text = text; view.setQueue(queue); } },
       sendQueuedNow(id) {
         const i = queue.findIndex(x => x.id === id);
@@ -132,7 +147,7 @@
     view.setStatus('Ready');
     view.setModels([{ id: 'fast' }, { id: 'pro', label: 'Pro', hint: '2× cost' }], 'fast');
     view.setContextUsage({ percent: 23, elapsedMs: 4200 });
-    view.setQueue([{ id: 'q1', text: 'Tell me about context cards' }]);
+    view.setQueue(queue);
     view.addMessage({
       id: 'plan', role: 'assistant',
       parts: [
