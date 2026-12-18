@@ -21,6 +21,28 @@ describe('createChatView', () => {
         expect(host.querySelector('textarea.cui-input')).toBeTruthy();
     });
 
+    it('exposes core accessibility semantics', () => {
+        const { host } = mount();
+        expect(host.querySelector('.cui-status')!.getAttribute('role')).toBe('status');
+        expect(host.querySelector('.cui-status')!.getAttribute('aria-live')).toBe('polite');
+        const messages = host.querySelector('.cui-messages')!;
+        expect(messages.getAttribute('role')).toBe('log');
+        expect(messages.getAttribute('aria-label')).toBe('Conversation');
+        expect(messages.getAttribute('aria-live')).toBe('off');
+        expect(host.querySelector('textarea.cui-input')!.getAttribute('aria-label')).toBe('Message input');
+        expect(host.querySelector('.cui-attach')!.getAttribute('aria-label')).toBe('Attach files');
+    });
+
+    it('announces a completed assistant turn once instead of streaming every delta', () => {
+        const { host, view } = mount();
+        view.addMessage({ id: 's', domKey: 's1', role: 'assistant', status: 'streaming', parts: [] });
+        view.appendDelta('s1', 'Hello');
+        const live = host.querySelector('[data-cui-live]')!;
+        expect(live.textContent).toBe('');
+        view.updateMessage('s1', { status: 'done' });
+        expect(live.textContent).toMatch(/^Assistant response complete\u200b?$/);
+    });
+
     it('renders messages and replaces by domKey', () => {
         const { host, view } = mount();
         view.addMessage({ id: '1', domKey: 'm1', role: 'assistant', parts: [{ type: 'text', text: 'hi' }] });
@@ -64,6 +86,8 @@ describe('createChatView', () => {
         view.setQueue(items);
         const buttons = host.querySelectorAll<HTMLButtonElement>('.cui-queue-item button');
         expect(buttons.length).toBe(2);
+        expect(buttons[0]!.getAttribute('aria-label')).toBe('Send now');
+        expect(buttons[1]!.getAttribute('aria-label')).toBe('Remove');
         buttons[0]!.click();
         expect(sendQueuedNow).toHaveBeenCalledWith('q1');
         buttons[1]!.click();
@@ -92,6 +116,9 @@ describe('createChatView', () => {
         expect(card!.classList.contains('visible')).toBe(true);
         expect(card!.textContent).toContain('42%');
         expect(card!.textContent).toContain('30s');
+        const meter = host.querySelector('.cui-context-meter')!;
+        expect(meter.getAttribute('role')).toBe('progressbar');
+        expect(meter.getAttribute('aria-valuenow')).toBe('42');
     });
 
     it('calls transport.requestAttachments on attach click, with no file input created', () => {

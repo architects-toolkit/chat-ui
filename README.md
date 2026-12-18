@@ -4,6 +4,14 @@ A platform-independent UI toolkit for building LLM chat interfaces.
 
 One small TypeScript core that mounts a complete chat surface — message primitives, streaming, composer, status line, optional panels — onto **any DOM element**, in any host: a React/Vue/Svelte app, a plain HTML page, a native webview (WebView2, WKWebView, Electron), or a widget inside another application. The host drives it through a small imperative handle and supplies user intent via an injected transport; the view never performs I/O itself.
 
+## Live demo
+
+Try the interactive mock-transport demo at [architects-toolkit.github.io/chat-ui](https://architects-toolkit.github.io/chat-ui/). The demo is intentionally backend-free: every send, stream, card action, model pick, attachment, queue operation, and cancellation is handled by host JavaScript so the transport boundary is visible.
+
+## Positioning
+
+`chat-ui` is not the first open-source AI chat UI. Its narrower target is a **tiny, dependency-free, zero-I/O surface for hosts that already own networking, state, security, persistence, and agent execution** — especially native applications embedding WebView2/WKWebView/Electron. See [Landscape and positioning](docs/comparison.md) for an honest comparison with Deep Chat, NLUX, aparté, Loquix, assistant-ui, CopilotKit, Kind Agent UI, and Pythia-WebView2, plus cases where those projects are a better fit. [Native webview integration](docs/native-webviews.md) shows host-bridge patterns and security rules.
+
 ## Why
 
 Chat UIs keep being rebuilt per product and per framework. This package separates:
@@ -351,6 +359,10 @@ const view = createChatView(el, {
 ```
 
 The same overrides could live in the host's own stylesheet — `extraCss` just keeps them next to the mount config (and lets the host flip `theme` per instance).
+
+## Accessibility
+
+The composer and controls carry explicit accessible names; context and subagent progress meters use `progressbar` semantics; icon-only queue actions have labels; and focus-visible outlines use the accent token. The transcript is explicitly **not** a polite live region during token streaming — that would announce every partial delta. Instead, the status line uses `role="status"` and a visually hidden live region announces settled assistant turns once (`Assistant response complete` / `failed`). These semantics are structural and remain active even with `unstyled`.
 
 ## Design
 

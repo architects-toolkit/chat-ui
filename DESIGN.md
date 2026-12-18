@@ -48,11 +48,15 @@ Injected sheets carry `data-cui-styles` (`'default'` | `'extra'`) for tooling an
 
 Text/markdown parts are escaped before rendering; `html` parts are documented as host-trusted. Link/media URLs pass a sanitizer that decodes entities and strips protocol-obfuscating characters, blocking `javascript:`/`vbscript:`/`file:` and non-media `data:` (media `data:`/`blob:` are allowed on image/audio/video/embed surfaces). The library ships no remote assets, no telemetry, and no dependencies at runtime.
 
-## 10. Contract stability
+## 10. Accessibility is structural, not cosmetic
+
+Streaming transcripts must not become token-by-token live-region noise. The conversation log is explicitly non-live; settled assistant turns are announced once through a visually hidden polite live region, while the visible status line carries `role="status"`. Visually hidden accessibility infrastructure uses inline structural styles so it remains hidden even when `unstyled` is selected. Interactive controls need accessible names, progress meters use `progressbar` semantics, and focus-visible styling is part of the default contract.
+
+## 11. Contract stability
 
 `ChatViewHandle` is the stable imperative surface hosts program against (add/update/delta/remove messages, queue, status, processing, composer — text, focus, enabled, placeholder —, quote, models, attachments, scroll). Its methods are the compatibility contract — internal DOM layout and class names may evolve within majors, handle semantics may not. Breaking changes bump MAJOR under semver.
 
-## 11. The canonical interaction contract (v2)
+## 12. The canonical interaction contract (v2)
 
 Hosts converge on **one serialized shape** — `CanonicalInteraction` (`src/interactions.ts`) — instead of constructing `ChatMessage` values ad hoc. Each host maps its own domain objects (message DTOs, interaction objects, stream events) into the canonical JSON, then hands it to the view. The shape is JSON-safe: `JSON.parse(JSON.stringify(i))` is lossless, so it crosses HTTP/SSE/native-bridge/worker boundaries without codecs.
 

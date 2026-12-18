@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Interactive mock-transport demo deployment to GitHub Pages.
+- npm package metadata for repository, homepage, bugs, and discoverability keywords.
+- Competitive-positioning and native-webview integration documentation.
+- Accessibility semantics for status updates, settled-turn announcements, progress meters, icon-only controls, labeled inputs, decorative/status icons, and keyboard focus visibility.
+
+## [0.1.0] - 2026-11-04
+
+### Added
+
+- Initial public release of the framework-agnostic, transport-agnostic chat view.
