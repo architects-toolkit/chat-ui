@@ -43,6 +43,13 @@ describe('renderMarkdown', () => {
         expect((html.match(/<ul>/g) ?? []).length).toBeGreaterThanOrEqual(1);
         expect(html).toContain('<ol>');
         expect(html).toContain('type="checkbox" disabled checked');
+        const tasks = document.createElement('div');
+        tasks.innerHTML = renderMarkdown('- [x] done\n- [ ] todo');
+        const boxes = [...tasks.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+        expect(boxes).toHaveLength(2);
+        expect(boxes[0]!.closest('label')?.textContent).toContain('done');
+        expect(boxes[1]!.closest('label')?.textContent).toContain('todo');
+        expect(boxes.every((box) => box.labels?.length === 1)).toBe(true);
         expect(html).toContain('<blockquote>');
         expect(html).toContain('<hr>');
     });

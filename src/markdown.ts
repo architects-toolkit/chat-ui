@@ -338,7 +338,7 @@ export function renderMarkdown(markdown: string, options?: RenderOptions): strin
             const task = TASK_ITEM.exec(item);
             if (task) {
                 const checked = task[1]!.toLowerCase() === 'x' ? ' checked' : '';
-                item = `<input type="checkbox" disabled${checked}> ${inline(esc(task[2] ?? ''))}`;
+                item = `<label><input type="checkbox" disabled${checked}> ${inline(esc(task[2] ?? ''))}</label>`;
                 list.items.push(item);
             } else {
                 list.items.push(inline(esc(item)));
