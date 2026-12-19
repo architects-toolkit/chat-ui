@@ -6,7 +6,7 @@ One small TypeScript core that mounts a complete chat surface — message primit
 
 ## Live demo
 
-Try the interactive mock-transport demo at [architects-toolkit.github.io/chat-ui](https://architects-toolkit.github.io/chat-ui/). The demo is intentionally backend-free: every send, stream, card action, model pick, attachment, queue operation, and cancellation is handled by host JavaScript so the transport boundary is visible.
+Try the interactive mock-transport demo at [architects-toolkit.github.io/chat-ui](https://architects-toolkit.github.io/chat-ui/). The demo is intentionally backend-free: every send, sent-message rewrite, stream, card action, model pick, attachment, queue operation, and cancellation is handled by host JavaScript so the transport boundary is visible.
 
 ## Positioning
 
@@ -71,6 +71,7 @@ const view = createChatView(document.getElementById('app')!, {
     async send({ text, attachments }) { /* deliver to your backend/session */ },
     cancel() { /* abort the in-flight response */ },
     messageAction(id, action, payload) { /* card answers, picks, approvals */ },
+    editMessage(edit) { /* rewrite this turn, remove later turns, regenerate */ },
   },
   features: { queue: true, attachments: true, modelPicker: true, messageActions: true },
   deltaFormat: 'markdown',
@@ -175,7 +176,7 @@ view.addInteraction(normalizeInteraction(streamChunk));
 | `role` | ✓ | `'user' \| 'assistant' \| 'system' \| 'tool' \| 'background'` — `background` renders as `system`; unknown values normalize to `assistant` |
 | `domKey` | | stable key for `updateInteraction`/`appendDelta`/`removeMessage` (defaults to `id`) |
 | `status` | | `'queued' \| 'streaming' \| 'done' \| 'error'` — pending/streaming visuals |
-| `meta` | | JSON-safe host data; `meta.usage` feeds the cost chip, `meta.actions` the actions row |
+| `meta` | | JSON-safe host data; `meta.usage` feeds the cost chip, `meta.actions` the actions row, `meta.editableText`/`meta.editedAt` the editing contract |
 
 `normalizeInteraction(partial)` fills every missing field: generated `cui-N` id, `role: 'assistant'`, `parts: []`.
 
@@ -236,6 +237,24 @@ view.addInteraction(interaction);
 
 `addInteraction(i)` → `updateInteraction(domKey, patch)` → `appendDelta(domKey, delta)` for token streaming → `removeMessage(domKey)` to drop. Same addressing model as `addMessage` — `domKey ?? id` is the update key.
 
+## Editing sent messages
+
+With `features.messageEditing` and `transport.editMessage`, eligible already-sent **user** messages render an Edit control. Eligibility is deliberately conservative: host-supplied `meta.editableText` wins; otherwise the message must consist of exactly one `text` part. Arbitrary `html`, markdown, mixed parts, attachments, assistant output, queued messages, and streaming turns are not treated as editable source text.
+
+The inline editor is view-local ephemeral state. Saving emits one `ChatMessageEdit` intent:
+
+```ts
+editMessage({
+  id, domKey, text, previousText, message,
+}) {
+  // Host responsibility: update the authoritative transcript,
+  // remove interactions after this turn, cancel any stale run,
+  // then start regeneration and push the result back to the view.
+}
+```
+
+The view never truncates the transcript itself — visible rollback must never diverge from provider state, persistence, tool execution, cost records, or application side effects. The editor copy makes the destructive scope explicit: saving replaces the message and removes later turns. Hosts can set `meta.editedAt` when applying the rewrite; the view renders a small `edited` marker. Editing is disabled while the host reports processing. See [Sent-message editing](docs/message-editing.md) for the host contract.
+
 ### Adoption path
 
 1. **Stage 1 — parity cutover**: keep your existing rendering, wrap its HTML output in `{ type: 'html', html }` parts inside canonical interactions. One mapping function, full visual parity, zero renderer work.
@@ -276,6 +295,7 @@ When `transport.requestAttachments` is defined, clicking 📎 calls it instead o
 | `modelPicker` | composer model `<select>` (`setModels`) | `selectModel` |
 | `costChip` | per-message usage chip from `meta.usage` | — |
 | `messageActions` | interactive parts (cards, suggestions, actions rows) | `messageAction` |
+| `messageEditing` | inline rewrite-and-regenerate editor for eligible sent user messages | `editMessage` |
 
 ## Renderer slots
 

@@ -25,13 +25,61 @@
     // The transport owns the queue backing array and the stream lifecycle;
     // the view only renders snapshots/commands handed across that boundary.
     const queue = [{ id: 'q1', text: 'Tell me about context cards' }];
+    // Host-owned transcript order. The view never truncates or rewrites it;
+    // editing below is implemented here exactly as a real host would.
+    const transcript = ['plan', 'ask', 'runs', 'w'];
+    let turnSeq = 0;
     let streamGeneration = 0;
     let streamTimer;
+
+    const stopStream = () => {
+      streamGeneration += 1;
+      if (streamTimer !== undefined) {
+        clearTimeout(streamTimer);
+        streamTimer = undefined;
+      }
+    };
+
+    const startAssistantResponse = () => {
+      view.setProcessing(true);
+      view.setStatus('Thinking…');
+      const key = `assistant-${++turnSeq}`;
+      view.addInteraction({
+        id: key, domKey: key, role: 'assistant', status: 'streaming',
+        parts: [{ type: 'markdown', text: '' }],
+      });
+      transcript.push(key);
+      const generation = ++streamGeneration;
+      let i = 0;
+      const tick = () => {
+        if (generation !== streamGeneration) return;
+        if (i < STREAMED.length) {
+          view.appendDelta(key, STREAMED[i++]);
+          streamTimer = setTimeout(tick, 350);
+        } else {
+          view.updateMessage(key, {
+            status: 'done',
+            parts: [
+              { type: 'markdown', text: STREAMED.join('') },
+              { type: 'usage', usage: { tokensIn: 812, tokensOut: 96, cost: 0.0031, durationMs: 2400 } },
+              { type: 'suggestions', prompts: ['Show an approval card', 'Ask me a question'] },
+            ],
+          });
+          view.setProcessing(false);
+          view.setStatus('Ready');
+          streamTimer = undefined;
+        }
+      };
+      tick();
+    };
+
     const transport = {
       send({ text, attachments }) {
         // Canonical v2 vocabulary: domain object → CanonicalInteraction → view.
+        const key = `user-${++turnSeq}`;
         view.addMessage(interactionToMessage({
-          id: crypto.randomUUID(),
+          id: key,
+          domKey: key,
           role: 'user',
           status: 'done',
           parts: [
@@ -40,43 +88,32 @@
               ? { type: 'image', src: URL.createObjectURL(a), name: a.name }
               : { type: 'evidence', text: `attached: ${a.name ?? a.kind}` }),
           ],
+          ...((attachments ?? []).length === 0 ? { meta: { editableText: text } } : {}),
         }));
-        view.setProcessing(true);
-        view.setStatus('Thinking…');
-        const key = 'demo-' + Date.now();
-        view.addInteraction({
-          id: key, domKey: key, role: 'assistant', status: 'streaming',
-          parts: [{ type: 'markdown', text: '' }],
+        transcript.push(key);
+        startAssistantResponse();
+      },
+      editMessage(edit) {
+        const key = edit.domKey ?? edit.id;
+        const index = transcript.indexOf(key);
+        if (index < 0) return;
+        stopStream();
+        view.setProcessing(false);
+        for (const downstreamKey of transcript.splice(index + 1)) {
+          view.removeMessage(downstreamKey);
+        }
+        view.updateMessage(key, {
+          parts: [{ type: 'text', text: edit.text }],
+          meta: {
+            ...(edit.message.meta ?? {}),
+            editableText: edit.text,
+            editedAt: new Date().toISOString(),
+          },
         });
-        const generation = ++streamGeneration;
-        let i = 0;
-        const tick = () => {
-          if (generation !== streamGeneration) return;
-          if (i < STREAMED.length) {
-            view.appendDelta(key, STREAMED[i++]);
-            streamTimer = setTimeout(tick, 350);
-          } else {
-            view.updateMessage(key, {
-              status: 'done',
-              parts: [
-                { type: 'markdown', text: STREAMED.join('') },
-                { type: 'usage', usage: { tokensIn: 812, tokensOut: 96, cost: 0.0031, durationMs: 2400 } },
-                { type: 'suggestions', prompts: ['Show an approval card', 'Ask me a question'] },
-              ],
-            });
-            view.setProcessing(false);
-            view.setStatus('Ready');
-            streamTimer = undefined;
-          }
-        };
-        tick();
+        startAssistantResponse();
       },
       cancel() {
-        streamGeneration += 1;
-        if (streamTimer !== undefined) {
-          clearTimeout(streamTimer);
-          streamTimer = undefined;
-        }
+        stopStream();
         view.setProcessing(false);
         view.setStatus('Cancelled');
       },
@@ -135,7 +172,7 @@
       features: {
         queue: true, contextCard: true, quoteChip: true,
         attachments: true, attachmentAccept: 'image/*,.txt',
-        modelPicker: true, messageActions: true, costChip: true,
+        modelPicker: true, messageActions: true, messageEditing: true, costChip: true,
         inputModes: ['text', 'attachments'],
       },
       placeholder: 'Say something…',

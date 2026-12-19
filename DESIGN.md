@@ -8,7 +8,9 @@ A platform-independent UI toolkit for building LLM chat interfaces: message prim
 
 ## 2. Transport is injected, never imported
 
-The view performs **zero I/O**. Everything the user can trigger flows through a host-supplied `ChatTransport` (`send`, `cancel`, queue ops, `messageAction`, `selectModel`, `requestAttachments`). This makes the view embeddable over any channel — HTTP+SSE, WebSocket, a native-webview postMessage bridge, a worker, or a test double — and keeps the package free of fetch/auth/session policy.
+The view performs **zero I/O**. Everything the user can trigger flows through a host-supplied `ChatTransport` (`send`, `cancel`, queue ops, `messageAction`, `editMessage`, `selectModel`, `requestAttachments`). This makes the view embeddable over any channel — HTTP+SSE, WebSocket, a native-webview postMessage bridge, a worker, or a test double — and keeps the package free of fetch/auth/session policy.
+
+Sent-message editing follows the same ownership rule. The view may own the ephemeral inline editor, but it only emits `ChatMessageEdit` intent; the host owns the authoritative transcript rewrite, downstream-turn removal, cancellation, persistence, provider-state reconciliation, and regeneration. This prevents visible rollback from implying that tool execution, cost, files, or application side effects were undone. `meta.editableText` is the host-supplied raw source for messages not representable as exactly one text part; `meta.editedAt` is the transparency marker rendered after a host-applied rewrite.
 
 When `requestAttachments` is defined, the 📎 button delegates the file pick to the host (e.g. a native dialog) and the built-in `<input type=file>` is not created; the host stages picks through `handle.stageAttachments(...)` and they reach `send` like composer-picked files.
 
@@ -16,7 +18,7 @@ All interactive part surfaces funnel through `messageAction(messageId, action, p
 
 ## 3. Features are opt-in, not forked
 
-A capability map (`ChatFeatures`) switches each optional region (queue panel, context card, quote chip, attachments + preview strip, model picker, cost chip, message actions) on per host. The DOM for disabled features is not rendered, and interactive controls render disabled when `messageActions`/`messageAction` are absent. `inputModes` is a declared affordance list for hosts layering extra input (e.g. speech) — no always-on UI.
+A capability map (`ChatFeatures`) switches each optional region (queue panel, context card, quote chip, attachments + preview strip, model picker, cost chip, message actions, sent-message editing) on per host. The DOM for disabled features is not rendered, and interactive controls render disabled when `messageActions`/`messageAction` are absent. `inputModes` is a declared affordance list for hosts layering extra input (e.g. speech) — no always-on UI.
 
 ## 4. Messages are data; parts are extensible
 

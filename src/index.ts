@@ -31,6 +31,7 @@ export type {
     ChatAttachment,
     ChatFeatures,
     ChatMessage,
+    ChatMessageEdit,
     ChatMessageStatus,
     ChatModelOption,
     ChatRole,

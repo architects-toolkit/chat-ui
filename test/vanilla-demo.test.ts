@@ -74,4 +74,35 @@ describe('vanilla demo transport', () => {
         expect(messages.textContent).not.toContain('And a table');
         expect(host.querySelector('[data-cui-live]')!.textContent).toBe('');
     });
+
+    it('rewrites a sent user message, removes later turns, and regenerates', () => {
+        const host = mountDemo();
+        const input = host.querySelector<HTMLTextAreaElement>('textarea.cui-input')!;
+        input.value = 'first prompt';
+        host.querySelector<HTMLButtonElement>('.cui-send')!.click();
+        vi.advanceTimersByTime(1_500);
+        expect(statusText(host)).toBe('Ready');
+
+        input.value = 'second prompt';
+        host.querySelector<HTMLButtonElement>('.cui-send')!.click();
+        host.querySelector<HTMLButtonElement>('.cui-cancel')!.click();
+        expect(host.querySelectorAll('.cui-msg[data-role="user"]')).toHaveLength(2);
+
+        host.querySelector<HTMLButtonElement>('.cui-edit-message')!.click();
+        const editor = host.querySelector<HTMLTextAreaElement>('.cui-edit-input')!;
+        editor.value = 'rewritten first prompt';
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+        host.querySelector<HTMLButtonElement>('.cui-edit-save')!.click();
+
+        const users = host.querySelectorAll('.cui-msg[data-role="user"]');
+        expect(users).toHaveLength(1);
+        expect(users[0]!.textContent).toContain('rewritten first prompt');
+        expect(users[0]!.textContent).toContain('edited');
+        expect(host.textContent).not.toContain('second prompt');
+        expect(statusText(host)).toBe('Thinking…');
+
+        vi.advanceTimersByTime(1_500);
+        expect(statusText(host)).toBe('Ready');
+        expect(host.querySelector('[data-cui-live]')!.textContent).toMatch(/^Assistant response complete/);
+    });
 });
