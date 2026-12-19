@@ -29,7 +29,7 @@ jobs:
           node-version: '24'
       - run: pnpm install --frozen-lockfile
       - id: select-mode
-        uses: changesets/action/select-mode@v2
+        uses: changesets/action/select-mode@v2.2.0
 
   version:
     needs: select-mode
@@ -48,7 +48,7 @@ jobs:
         with:
           node-version: '24'
       - run: pnpm install --frozen-lockfile
-      - uses: changesets/action/version@v2
+      - uses: changesets/action/version@v2.2.0
 
   pack:
     needs: select-mode
@@ -73,7 +73,7 @@ jobs:
       - run: pnpm run build
       - run: pnpm run lint:package
       - id: pack
-        uses: changesets/action/pack@v2
+        uses: changesets/action/pack@v2.2.0
         with:
           publish-plan-artifact-id: ${{ needs.select-mode.outputs.publish-plan-artifact-id }}
       - name: Prepare browser release assets
@@ -127,12 +127,22 @@ jobs:
         with:
           node-version: '24'
       - run: pnpm install --frozen-lockfile
+      - name: Verify npm CLI trusted-publishing support
+        run: |
+          node <<'NODE'
+          const { execSync } = require('node:child_process');
+          const version = execSync('npm --version', { encoding: 'utf8' }).trim();
+          const [major, minor, patch] = version.split('.').map(Number);
+          const supported = major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1)));
+          if (!supported) throw new Error(`npm ${version} does not support trusted publishing; use npm >= 11.5.1`);
+          console.log(`npm ${version} supports trusted publishing`);
+          NODE
       - uses: actions/download-artifact@v4
         with:
           name: chat-ui-browser-dist
           path: release-assets
       - id: publish
-        uses: changesets/action/publish@v2
+        uses: changesets/action/publish@v2.2.0
         with:
           pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
       - name: Upload browser assets to GitHub release
