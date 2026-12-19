@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0
+
+### Minor Changes
+
+- [#13](https://github.com/architects-toolkit/chat-ui/pull/13) [`ec40188`](https://github.com/architects-toolkit/chat-ui/commit/ec4018811e2921df8e77440ead6d29c013c5424e) Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Add opt-in sent-message editing. Eligible user messages can render an inline editor that emits `transport.editMessage`; hosts own transcript rewriting, downstream-turn removal, and regeneration. Reserve `meta.editableText` for host-supplied raw prompt text and `meta.editedAt` for the rendered edited marker.
+
+### Patch Changes
+
+- [#13](https://github.com/architects-toolkit/chat-ui/pull/13) [`ec40188`](https://github.com/architects-toolkit/chat-ui/commit/ec4018811e2921df8e77440ead6d29c013c5424e) Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Add the interactive mock-transport demo deployment, npm package metadata, competitive-positioning documentation, and native-webview integration documentation.
+
+- [#13](https://github.com/architects-toolkit/chat-ui/pull/13) [`ec40188`](https://github.com/architects-toolkit/chat-ui/commit/ec4018811e2921df8e77440ead6d29c013c5424e) Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Improve accessibility semantics for status updates, settled-turn announcements, progress meters, icon-only controls, labeled inputs, decorative/status icons, and keyboard focus visibility. Fix vanilla demo queue mutation, cancellation of pending stream ticks, and markdown task-list checkbox labels.
+
+- [#13](https://github.com/architects-toolkit/chat-ui/pull/13) [`ccca5d4`](https://github.com/architects-toolkit/chat-ui/commit/ccca5d4416986a75bc6931892e20a3e8eaff3714) Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Fix npm package export correctness: CommonJS consumers now resolve `.d.cts` declarations, the root and `./element` entrypoints pass package/type validation, bundlers receive `sideEffects: false`, and the browser-only IIFE artifact is no longer advertised as a module subpath.
+
 ## [0.1.0] - 2026-11-04
 
 ### Added
