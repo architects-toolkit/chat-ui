@@ -24,16 +24,25 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./element": {
-      "types": "./dist/adapters/element.d.ts",
-      "import": "./dist/adapters/element.js",
-      "require": "./dist/adapters/element.cjs"
-    },
-    "./iife": "./dist/chat-ui.iife.js"
+      "import": {
+        "types": "./dist/adapters/element.d.ts",
+        "default": "./dist/adapters/element.js"
+      },
+      "require": {
+        "types": "./dist/adapters/element.d.cts",
+        "default": "./dist/adapters/element.cjs"
+      }
+    }
   },
   "files": [
     "dist"
@@ -42,7 +51,10 @@
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "dev": "vite"
+    "dev": "vite",
+    "test:package": "node scripts/smoke-package.mjs",
+    "lint:package": "publint && attw --pack . --profile node16",
+    "verify:package": "pnpm run lint:package && pnpm run test:package"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
@@ -64,5 +76,6 @@
   },
   "bugs": {
     "url": "https://github.com/architects-toolkit/chat-ui/issues"
-  }
+  },
+  "sideEffects": false
 }
