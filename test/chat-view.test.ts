@@ -33,6 +33,13 @@ describe('createChatView', () => {
         expect(host.querySelector('.cui-attach')!.getAttribute('aria-label')).toBe('Attach files');
     });
 
+    it('lays the status line out as a horizontal row so host accessories can size themselves', () => {
+        const { host } = mount();
+        const status = host.querySelector('.cui-status')!;
+        expect(getComputedStyle(status).display).toBe('flex');
+        expect(getComputedStyle(status).alignItems).toBe('center');
+    });
+
     it('announces a completed assistant turn once instead of streaming every delta', () => {
         const { host, view } = mount();
         view.addMessage({ id: 's', domKey: 's1', role: 'assistant', status: 'streaming', parts: [] });

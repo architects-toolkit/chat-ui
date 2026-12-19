@@ -55,6 +55,9 @@ export const DEFAULT_STYLES = `
 }
 .cui-status {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 4px 12px;
   font-size: var(--cui-font-size-sm);
   color: var(--cui-muted);
