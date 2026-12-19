@@ -26,7 +26,7 @@
 
 6. The `publish` job uses the protected GitHub environment `npm-publish`. GitHub pauses the job until a required reviewer approves it. This is the second manual release gate.
 
-7. After approval, Changesets publishes the exact packed tarball to npm using Trusted Publishing/OIDC, pushes the `vX.Y.Z` tag, and creates the GitHub release.
+7. After approval, Changesets publishes the exact packed tarball to npm using Trusted Publishing/OIDC. The workflow then verifies that the exact `X.Y.Z` version is publicly visible in the registry **before** creating the `vX.Y.Z` tag or GitHub release. This ordering matters because npm may report a successful command while the version is still staged or otherwise not installable.
 
 8. The workflow attaches these browser artifacts to the GitHub release:
 
@@ -131,4 +131,5 @@ The SmartHopper-side update script or automation belongs in the SmartHopper repo
 - If the `Version Packages` PR looks wrong, close it only after fixing or removing the underlying changesets; the next push to `main` recreates it from current changesets.
 - If package validation fails, publication never starts.
 - If the npm trusted publisher or protected environment is missing, the publish job fails or remains waiting before publication.
-- If publication succeeds but release-asset upload fails, do not republish the same version. Re-run only the failed workflow/job if possible, or manually upload the exact artifacts after verifying their checksums.
+- If publication succeeds but the exact version is not publicly visible, the workflow fails before creating the tag/release. This usually means npm staged the version or has not finished making it visible. Complete the npm-side approval/validation first, then re-run the publish job; the workflow is idempotent from that point and will verify npm visibility before creating any missing GitHub release objects.
+- If publication succeeds and is publicly visible but release-asset upload fails, do not republish the same version. Re-run only the failed workflow/job if possible, or manually upload the exact artifacts after verifying their checksums.
