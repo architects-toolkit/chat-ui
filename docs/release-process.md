@@ -94,7 +94,7 @@ In the npm package settings for `@architects-toolkit/chat-ui`, add a GitHub Acti
 - environment name: `npm-publish`
 - allowed action: direct `npm publish` enabled
 
-The workflow deliberately does **not** pass `NPM_TOKEN` to the publish job. If trusted publishing is misconfigured, publication should fail rather than silently use a long-lived token. After the first successful OIDC release, retire the old `NPM_TOKEN` repository secret if nothing else uses it.
+The publish job installs npm `11.21.3` explicitly so the client supports Trusted Publishing. The workflow deliberately does **not** pass `NPM_TOKEN` to the publish job. If trusted publishing is misconfigured, publication should fail rather than silently use a long-lived token. After the first successful OIDC release, retire the old `NPM_TOKEN` repository secret if nothing else uses it.
 
 ## Artifact verification and downstream vendoring
 
