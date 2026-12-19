@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+### Patch Changes
+
+- [#17](https://github.com/architects-toolkit/chat-ui/pull/17) [`c2253d5`](https://github.com/architects-toolkit/chat-ui/commit/c2253d5b9387fce7487be194b0521daa0b51908c) Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Lay out the status line as a horizontal flex row so host-supplied status accessories, such as spinners, keep their intended dimensions and vertical alignment.
+
 ## 0.2.0
 
 ### Minor Changes
