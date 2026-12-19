@@ -1,5 +1,12 @@
 # chat-ui
 
+[![npm Version](https://img.shields.io/npm/v/@architects-toolkit/chat-ui?label=version&logo=npm&style=for-the-badge)](https://www.npmjs.com/package/@architects-toolkit/chat-ui)
+[![Status](https://img.shields.io/badge/status-Alpha-orange?style=for-the-badge)](https://github.com/architects-toolkit/chat-ui/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/architects-toolkit/chat-ui/.github/workflows/ci.yml?label=tests&logo=github&style=for-the-badge)](https://github.com/architects-toolkit/chat-ui/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/live_demo-YES-brightgreen?style=for-the-badge)](https://architects-toolkit.github.io/chat-ui/)
+[![License](https://img.shields.io/badge/license-MIT-white?style=for-the-badge)](https://github.com/architects-toolkit/chat-ui/blob/main/LICENSE)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/architects-toolkit/chat-ui)
+
 A platform-independent UI toolkit for building LLM chat interfaces.
 
 One small TypeScript core that mounts a complete chat surface — message primitives, streaming, composer, status line, optional panels — onto **any DOM element**, in any host: a React/Vue/Svelte app, a plain HTML page, a native webview (WebView2, WKWebView, Electron), or a widget inside another application. The host drives it through a small imperative handle and supplies user intent via an injected transport; the view never performs I/O itself.
