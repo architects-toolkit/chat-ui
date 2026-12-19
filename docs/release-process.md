@@ -18,9 +18,9 @@
 
 2. Tooling-only or documentation-only PRs may omit a changeset. The non-blocking `Changeset status` workflow comments on whether a PR has one.
 
-3. Merge to `main`. If unreleased changesets exist, `.github/workflows/release.yml` creates or updates a `Version Packages` PR.
+3. Merge to `main`. If unreleased changesets exist, `.github/workflows/release.yml` creates or updates a `Version Packages` PR. The versioning command also synchronizes the README status badge from the generated semver: exact `0.x` versions are `Alpha`, exact `1.x` and later versions are `Stable`, and `alpha`/`beta`/`rc` prerelease tags produce matching prerelease badges if prerelease mode is added later.
 
-4. When ready to release, review and merge `Version Packages`. This is the first manual release gate: maintainers can see the exact version bump and generated changelog before publication.
+4. When ready to release, review and merge `Version Packages`. This is the first manual release gate: maintainers can see the exact version bump, generated changelog, and synchronized README badges before publication.
 
 5. The release workflow then runs typecheck, tests, build, package linting, exact-tarball smoke validation, and browser asset preparation.
 
