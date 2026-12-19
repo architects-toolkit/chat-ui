@@ -49,6 +49,8 @@ jobs:
           node-version: '24'
       - run: pnpm install --frozen-lockfile
       - uses: changesets/action/version@v2.2.0
+        with:
+          script: pnpm run version:packages
 
   pack:
     needs: select-mode
