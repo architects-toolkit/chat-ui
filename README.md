@@ -50,7 +50,7 @@ Every shot below is captured from [`examples/screenshots.html`](examples/screens
 npm install @architects-toolkit/chat-ui
 ```
 
-**No bundler?** Hosts without npm can vendor `dist/chat-ui.iife.js` (MIT) — it exposes `window.ChatUI` (`createChatView`, `defineChatUIElement`, `MarkdownStreamRenderer`, `DEFAULT_STYLES`, `interactionToMessage`, `interactionsToMessages`, …) and is safe to inject before `DOMContentLoaded`. A single-file ESM build ships as `dist/chat-ui.js`.
+**No bundler?** Hosts without npm can vendor `dist/chat-ui.iife.js` (MIT) — it exposes `window.ChatUI` (`createChatView`, `defineChatUIElement`, `MarkdownStreamRenderer`, `DEFAULT_STYLES`, `interactionToMessage`, `interactionsToMessages`, …) and is safe to inject before `DOMContentLoaded`. A single-file ESM build ships as `dist/chat-ui.js`. Release artifacts and SHA-256 checksums are published with each GitHub release; downstream vendoring should pin and verify an exact version as described in [docs/release-process.md](docs/release-process.md#artifact-verification-and-downstream-vendoring).
 
 ```html
 <script src="chat-ui.iife.js"></script>
