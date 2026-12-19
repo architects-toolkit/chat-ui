@@ -141,6 +141,13 @@ jobs:
           if (!supported) throw new Error(`npm ${version} does not support trusted publishing; use npm >= 11.5.1`);
           console.log(`npm ${version} supports trusted publishing`);
           NODE
+      - name: Download exact packed npm artifact
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+          path: packed
+      - name: Validate npm trusted-publisher configuration
+        run: node scripts/check-npm-oidc.mjs packed
       - uses: actions/download-artifact@v4
         with:
           name: chat-ui-browser-dist

@@ -94,7 +94,9 @@ In the npm package settings for `@architects-toolkit/chat-ui`, add a GitHub Acti
 - environment name: `npm-publish`
 - allowed action: direct `npm publish` enabled
 
-The publish job installs npm `11.21.3` explicitly so the client supports Trusted Publishing. The workflow deliberately does **not** pass `NPM_TOKEN` to the publish job. If trusted publishing is misconfigured, publication should fail rather than silently use a long-lived token. After the first successful OIDC release, retire the old `NPM_TOKEN` repository secret if nothing else uses it.
+The publish job installs npm `11.21.3` explicitly so the client supports Trusted Publishing. Before publishing, it runs a dry-run OIDC token exchange against the exact packed tarball. That check does not publish anything, but it validates the trusted-publisher match and surfaces the registry's real mismatch error instead of npm's opaque `ENEEDAUTH` fallback. The workflow deliberately does **not** pass `NPM_TOKEN` to the publish job. If trusted publishing is misconfigured, publication should fail rather than silently use a long-lived token. After the first successful OIDC release, retire the old `NPM_TOKEN` repository secret if nothing else uses it.
+
+Keep `package.json#repository.url` in the plain `https://github.com/architects-toolkit/chat-ui.git` form. Some npm trusted-publisher mismatches are reported for the `git+https://` form even though both forms are otherwise common npm metadata.
 
 ## Artifact verification and downstream vendoring
 
