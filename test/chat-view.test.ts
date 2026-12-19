@@ -165,6 +165,162 @@ describe('createChatView', () => {
     });
 });
 
+describe('sent-message editing', () => {
+    const addUserText = (view: ReturnType<typeof createChatView>, over = {}) => {
+        const message = {
+            id: 'u1',
+            domKey: 'u1',
+            role: 'user' as const,
+            parts: [{ type: 'text' as const, text: 'original prompt' }],
+            ...over,
+        };
+        view.addMessage(message);
+        return message;
+    };
+
+    it('renders an edit control only for eligible user text messages', () => {
+        const editMessage = vi.fn();
+        const { host, view } = mount({ editMessage }, { messageEditing: true });
+        addUserText(view);
+        view.addMessage({ id: 'a1', domKey: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'answer' }] });
+        view.addMessage({ id: 'u2', domKey: 'u2', role: 'user', parts: [{ type: 'html', html: '<b>formatted</b>' }] });
+        const buttons = host.querySelectorAll<HTMLButtonElement>('.cui-edit-message');
+        expect(buttons).toHaveLength(1);
+        expect(buttons[0]!.getAttribute('aria-label')).toBe('Edit message');
+    });
+
+    it('requires the feature flag and transport method', () => {
+        const { host, view } = mount({ editMessage: vi.fn() });
+        addUserText(view);
+        expect(host.querySelector('.cui-edit-message')).toBeNull();
+
+        const second = mount({}, { messageEditing: true });
+        addUserText(second.view);
+        expect(second.host.querySelector('.cui-edit-message')).toBeNull();
+    });
+
+    it('uses meta.editableText as host-supplied source for non-text messages', () => {
+        const editMessage = vi.fn();
+        const { host, view } = mount({ editMessage }, { messageEditing: true });
+        view.addMessage({
+            id: 'uhtml',
+            domKey: 'uhtml',
+            role: 'user',
+            parts: [{ type: 'html', html: '<div class="message user">rendered</div>' }],
+            meta: { editableText: 'raw source' },
+        });
+        host.querySelector<HTMLButtonElement>('.cui-edit-message')!.click();
+        expect(host.querySelector<HTMLTextAreaElement>('.cui-edit-input')!.value).toBe('raw source');
+    });
+
+    it('opens an inline editor, cancels with Escape, and restores focus', () => {
+        const { host, view } = mount({ editMessage: vi.fn() }, { messageEditing: true });
+        addUserText(view);
+        const edit = host.querySelector<HTMLButtonElement>('.cui-edit-message')!;
+        edit.click();
+        const textarea = host.querySelector<HTMLTextAreaElement>('.cui-edit-input')!;
+        expect(textarea.value).toBe('original prompt');
+        expect(document.activeElement).toBe(textarea);
+        expect(host.textContent).toContain('Saving replaces this message and removes later turns.');
+        const warning = host.querySelector<HTMLElement>('.cui-edit-warning')!;
+        expect(textarea.getAttribute('aria-describedby')).toBe(warning.id);
+
+        textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(host.querySelector('.cui-edit-input')).toBeNull();
+        expect(host.textContent).toContain('original prompt');
+        expect(document.activeElement).toBe(host.querySelector('.cui-edit-message'));
+    });
+
+    it('emits the edit intent without locally mutating the transcript', () => {
+        const editMessage = vi.fn();
+        const { host, view } = mount({ editMessage }, { messageEditing: true });
+        const message = addUserText(view);
+        host.querySelector<HTMLButtonElement>('.cui-edit-message')!.click();
+        const textarea = host.querySelector<HTMLTextAreaElement>('.cui-edit-input')!;
+        textarea.value = 'rewritten prompt';
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        host.querySelector<HTMLButtonElement>('.cui-edit-save')!.click();
+
+        expect(editMessage).toHaveBeenCalledWith({
+            id: 'u1',
+            domKey: 'u1',
+            text: 'rewritten prompt',
+            previousText: 'original prompt',
+            message,
+        });
+        expect(host.querySelector('.cui-edit-input')).toBeNull();
+        expect(host.textContent).toContain('original prompt');
+        expect(host.textContent).not.toContain('rewritten prompt');
+    });
+
+    it('keeps save disabled while unchanged or blank', () => {
+        const editMessage = vi.fn();
+        const { host, view } = mount({ editMessage }, { messageEditing: true });
+        addUserText(view);
+        host.querySelector<HTMLButtonElement>('.cui-edit-message')!.click();
+        const textarea = host.querySelector<HTMLTextAreaElement>('.cui-edit-input')!;
+        const save = host.querySelector<HTMLButtonElement>('.cui-edit-save')!;
+        expect(save.disabled).toBe(true);
+        textarea.value = '';
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(save.disabled).toBe(true);
+        textarea.value = 'changed';
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(save.disabled).toBe(false);
+        textarea.value = 'original prompt';
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(save.disabled).toBe(true);
+        expect(editMessage).not.toHaveBeenCalled();
+    });
+
+    it('saves with Ctrl+Enter and never submits while composing IME text', () => {
+        const editMessage = vi.fn();
+        const { host, view } = mount({ editMessage }, { messageEditing: true });
+        addUserText(view);
+        host.querySelector<HTMLButtonElement>('.cui-edit-message')!.click();
+        const textarea = host.querySelector<HTMLTextAreaElement>('.cui-edit-input')!;
+        textarea.value = 'changed';
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+        expect(editMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps only one edit session open', () => {
+        const { host, view } = mount({ editMessage: vi.fn() }, { messageEditing: true });
+        addUserText(view);
+        view.addMessage({ id: 'u2', domKey: 'u2', role: 'user', parts: [{ type: 'text', text: 'second' }] });
+        const buttons = host.querySelectorAll<HTMLButtonElement>('.cui-edit-message');
+        buttons[0]!.click();
+        expect(host.querySelectorAll('.cui-edit-input')).toHaveLength(1);
+        host.querySelectorAll<HTMLButtonElement>('.cui-edit-message')[0]!.click();
+        expect(host.querySelectorAll('.cui-edit-input')).toHaveLength(1);
+        expect(host.querySelector<HTMLTextAreaElement>('.cui-edit-input')!.value).toBe('second');
+    });
+
+    it('disables editing while the host is processing', () => {
+        const { host, view } = mount({ editMessage: vi.fn() }, { messageEditing: true });
+        addUserText(view);
+        const edit = host.querySelector<HTMLButtonElement>('.cui-edit-message')!;
+        expect(edit.disabled).toBe(false);
+        view.setProcessing(true);
+        expect(edit.disabled).toBe(true);
+        view.setProcessing(false);
+        expect(edit.disabled).toBe(false);
+    });
+
+    it('renders a compact edited marker when meta.editedAt is present', () => {
+        const { host, view } = mount();
+        view.addMessage({
+            id: 'u1',
+            domKey: 'u1',
+            role: 'user',
+            parts: [{ type: 'text', text: 'edited prompt' }],
+            meta: { editedAt: '2026-12-19T10:00:00Z' },
+        });
+        expect(host.querySelector('.cui-edited')!.textContent).toBe('edited');
+    });
+});
+
 describe('composer handle API', () => {
     const composerEls = (host: HTMLElement) => ({
         input: host.querySelector<HTMLTextAreaElement>('textarea.cui-input')!,

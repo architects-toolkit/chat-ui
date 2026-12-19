@@ -235,6 +235,8 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
     let stagedQuote: string | null = null;
     let staged: SubmitAttachment[] = [];
     let previews: AttachmentPreview[] = [];
+    let editingKey: string | null = null;
+    let editPanelSeq = 0;
     let destroyed = false;
     /*
      * Composer interactivity composes two independent flags — the host's
@@ -902,6 +904,123 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
         return row.childElementCount ? row : null;
     };
 
+    /*
+     * Editing source precedence: explicit host metadata wins because legacy
+     * hosts often render user prompts as sanitized html rather than canonical
+     * text. Without that opt-in, only an exactly-one-text-part message is
+     * treated as safely editable.
+     */
+    const editableTextOf = (message: ChatMessage): string | null => {
+        const explicit = message.meta?.['editableText'];
+        if (typeof explicit === 'string') return explicit;
+        if (message.parts.length === 1 && message.parts[0]?.type === 'text') return message.parts[0].text;
+        return null;
+    };
+
+    const rerenderMessagePreservingOrder = (key: string): void => {
+        const entry = byKey.get(key);
+        if (!entry) return;
+        const next = entry.node.nextElementSibling;
+        addMessage(entry.message);
+        const rendered = byKey.get(key);
+        if (rendered && next?.parentElement === messages) messages.insertBefore(rendered.node, next);
+    };
+
+    const focusEditButton = (key: string): void => {
+        byKey.get(key)?.node.querySelector<HTMLButtonElement>('.cui-edit-message')?.focus();
+    };
+
+    const closeEditor = (focus = false): void => {
+        if (!editingKey) return;
+        const key = editingKey;
+        editingKey = null;
+        rerenderMessagePreservingOrder(key);
+        if (focus) focusEditButton(key);
+    };
+
+    const openEditor = (message: ChatMessage, key: string, previousText: string): void => {
+        if (editingKey && editingKey !== key) closeEditor();
+        const entry = byKey.get(key);
+        if (!entry) return;
+        editingKey = key;
+
+        const panel = el(doc, 'div', 'cui-edit-panel');
+        panel.setAttribute('role', 'group');
+        panel.setAttribute('aria-label', 'Editing message');
+        const textarea = doc.createElement('textarea');
+        textarea.className = 'cui-edit-input';
+        textarea.rows = Math.min(8, Math.max(2, previousText.split('\n').length));
+        textarea.value = previousText;
+        textarea.setAttribute('aria-label', 'Edit message');
+        const warning = el(doc, 'div', 'cui-edit-warning', 'Saving replaces this message and removes later turns.');
+        warning.id = `cui-edit-warning-${++editPanelSeq}`;
+        textarea.setAttribute('aria-describedby', warning.id);
+        const row = el(doc, 'div', 'cui-edit-actions');
+        const cancelEdit = el(doc, 'button', 'cui-edit-cancel', 'Cancel') as HTMLButtonElement;
+        cancelEdit.type = 'button';
+        const save = el(doc, 'button', 'cui-edit-save', 'Save & regenerate') as HTMLButtonElement;
+        save.type = 'button';
+        save.disabled = true;
+        row.append(cancelEdit, save);
+        panel.append(textarea, warning, row);
+        entry.body.replaceChildren(panel);
+        textarea.focus();
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+
+        let editComposing = false;
+        textarea.addEventListener('compositionstart', () => (editComposing = true));
+        textarea.addEventListener('compositionend', () => (editComposing = false));
+        textarea.addEventListener('input', () => {
+            save.disabled = textarea.value === previousText || textarea.value.trim() === '';
+        });
+        const finish = (): void => {
+            const text = textarea.value;
+            if (text === previousText || text.trim() === '') return;
+            editingKey = null;
+            rerenderMessagePreservingOrder(key);
+            void transport.editMessage?.({
+                id: message.id,
+                ...(message.domKey !== undefined ? { domKey: message.domKey } : {}),
+                text,
+                previousText,
+                message,
+            });
+        };
+        save.addEventListener('click', finish);
+        cancelEdit.addEventListener('click', () => closeEditor(true));
+        textarea.addEventListener('keydown', (ev) => {
+            const inComposition = editComposing || ev.isComposing || ev.keyCode === 229;
+            if (inComposition) return;
+            if (ev.key === 'Escape') {
+                ev.preventDefault();
+                closeEditor(true);
+            } else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+                ev.preventDefault();
+                finish();
+            }
+        });
+    };
+
+    const renderEditControl = (message: ChatMessage, key: string): HTMLElement | null => {
+        if (!features.messageEditing || !transport.editMessage) return null;
+        if (message.role !== 'user' || message.status === 'queued' || message.status === 'streaming') return null;
+        const editableText = editableTextOf(message);
+        if (editableText == null) return null;
+        const btn = el(doc, 'button', 'cui-edit-message', 'Edit') as HTMLButtonElement;
+        btn.type = 'button';
+        btn.disabled = processing;
+        btn.setAttribute('aria-label', 'Edit message');
+        btn.addEventListener('click', () => openEditor(message, key, editableText));
+        return btn;
+    };
+
+    const renderEditedMarker = (message: ChatMessage): HTMLElement | null => {
+        if (message.meta?.['editedAt'] == null) return null;
+        const marker = el(doc, 'span', 'cui-edited', 'edited');
+        if (typeof message.meta['editedAt'] === 'string') marker.title = message.meta['editedAt'];
+        return marker;
+    };
+
     const renderCostChip = (message: ChatMessage): HTMLElement | null => {
         if (!features.costChip) return null;
         const usage = message.meta?.['usage'] as UsageInfo | undefined;
@@ -914,6 +1033,7 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
     const addMessage: ChatViewHandle['addMessage'] = (message) => {
         const key = partKey(message);
         const existing = byKey.get(key);
+        if (editingKey === key) editingKey = null;
         if (existing) existing.node.remove();
         streams.delete(key);
 
@@ -929,6 +1049,10 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
         }
         const chip = renderCostChip(message);
         if (chip) body.appendChild(chip);
+        const edited = renderEditedMarker(message);
+        if (edited) body.appendChild(edited);
+        const editControl = renderEditControl(message, key);
+        if (editControl) body.appendChild(editControl);
         const actions = renderActions(message);
         if (actions) body.appendChild(actions);
         node.appendChild(body);
@@ -1098,12 +1222,14 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
         removeMessage(domKey) {
             const entry = byKey.get(domKey);
             if (entry) {
+                if (editingKey === domKey) editingKey = null;
                 entry.node.remove();
                 byKey.delete(domKey);
                 streams.delete(domKey);
             }
         },
         clearMessages() {
+            editingKey = null;
             byKey.clear();
             streams.clear();
             messages.replaceChildren();
@@ -1113,7 +1239,11 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
         },
         setProcessing(next) {
             processing = next;
+            if (next) closeEditor();
             root.dataset.processing = String(next);
+            root.querySelectorAll<HTMLButtonElement>('.cui-edit-message').forEach((btn) => {
+                btn.disabled = next;
+            });
             applyComposerState();
         },
         setStatus(status) {
@@ -1185,6 +1315,7 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
         destroy() {
             if (destroyed) return;
             destroyed = true;
+            editingKey = null;
             byKey.clear();
             streams.clear();
             revokePreviews();

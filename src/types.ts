@@ -319,6 +319,20 @@ export interface ChatSubmit {
     readonly attachments?: readonly SubmitAttachment[];
 }
 
+/** User intent to rewrite one already-sent message and regenerate the turn. */
+export interface ChatMessageEdit {
+    /** Message id reported by the original ChatMessage. */
+    readonly id: string;
+    /** Stable update key when the host supplied one. */
+    readonly domKey?: string;
+    /** Replacement raw prompt text. */
+    readonly text: string;
+    /** Raw prompt text before editing. */
+    readonly previousText: string;
+    /** Complete original message, so hosts can preserve host-owned metadata. */
+    readonly message: ChatMessage;
+}
+
 /* ------------------------------------------------------------------ */
 /* Transport + features                                                */
 /* ------------------------------------------------------------------ */
@@ -339,6 +353,13 @@ export interface ChatTransport {
     sendQueuedNow?(id: string): void;
     /** Queue feature: drop a queued message. */
     removeQueued?(id: string): void;
+    /**
+     * `messageEditing` feature: rewrite one already-sent user message and
+     * regenerate from it. The view only reports intent; the host owns the
+     * authoritative transcript rewrite, downstream removal, cancellation,
+     * and regeneration.
+     */
+    editMessage?(edit: ChatMessageEdit): void | Promise<void>;
     /**
      * `messageActions` feature: an interactive part was activated —
      * approve/reject buttons, question-card answers, model_select
@@ -392,6 +413,13 @@ export interface ChatFeatures {
     readonly costChip?: boolean;
     /** Enable interactive controls in parts (approval, question, model_select, suggestions, actions rows). */
     readonly messageActions?: boolean;
+    /**
+     * Show inline editing for eligible already-sent user messages. Eligible
+     * messages expose raw text either as exactly one text part or through
+     * host-supplied `meta.editableText`. Saving emits `transport.editMessage`;
+     * the host owns the destructive transcript rewrite and regeneration.
+     */
+    readonly messageEditing?: boolean;
 }
 
 /** Options accepted by createChatView. */
