@@ -131,6 +131,17 @@ describe('isSafeUrl / safeEmbedUrl', () => {
         expect(safeEmbedUrl('data:text/html;base64,AAAA')).toBeNull();
         expect(safeEmbedUrl('javascript:alert(1)')).toBeNull();
     });
+
+    it('safeEmbedUrl rejects non-embeddable schemes allow-list style', () => {
+        expect(safeEmbedUrl('ftp://example.com/x.png')).toBeNull();
+        expect(safeEmbedUrl('file:///etc/passwd')).toBeNull();
+        expect(safeEmbedUrl('vbscript:msgbox(1)')).toBeNull();
+        expect(safeEmbedUrl('data:image/svg+xml;base64,AAAA')).toBeNull();
+        expect(safeEmbedUrl('data:image/png;base64,AAAA')).toBe('data:image/png;base64,AAAA');
+        expect(safeEmbedUrl('data:video/mp4;base64,AAAA')).toBe('data:video/mp4;base64,AAAA');
+        expect(safeEmbedUrl('https://example.com/x.png')).toBe('https://example.com/x.png');
+        expect(safeEmbedUrl('images/rel.png')).toBe('images/rel.png');
+    });
 });
 
 describe('findStreamingSplit', () => {
