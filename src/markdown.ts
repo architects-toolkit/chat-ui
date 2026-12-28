@@ -55,9 +55,13 @@ export function isSafeUrl(url: string, allowDataImage = false): boolean {
 
 /**
  * Sanitize a URL for media/embed contexts (`img`, `audio`, `video`,
- * attachment previews). Same denylist as {@link isSafeUrl}; `data:` is
- * accepted for `image/` (except SVG), `audio/` and `video/` media types
- * only, and `blob:` object URLs are allowed. Returns `null` when unsafe.
+ * attachment previews). Scheme allow-list: `http`, `https`, `blob`, and
+ * `data:` for `image/` (except SVG), `audio/` and `video/` media types
+ * only; protocol-free URLs (relative, anchors) are allowed. Any other
+ * scheme is rejected — unlike {@link isSafeUrl}, which uses a denylist
+ * for navigation contexts where unknown schemes harmlessly no-op, an
+ * embed silently fetching an unexpected scheme is never useful, so
+ * unknown schemes are dropped here. Returns `null` when unsafe.
  */
 export function safeEmbedUrl(url: string): string | null {
     const cleaned = Array.from(decodeEntities(url))
@@ -67,10 +71,14 @@ export function safeEmbedUrl(url: string): string | null {
     if (!protocol) return url;
     if (protocol === 'data') {
         const lower = cleaned.toLowerCase();
-        const ok = /^data:(image|audio|video)\//.test(lower) && !lower.startsWith('data:image/svg');
+        const ok =
+            /^data:image\/(?!svg\b)[a-z0-9.+-]+[;,]/.test(lower) ||
+            /^data:(audio|video)\/[a-z0-9.+-]+[;,]/.test(lower);
         return ok ? url : null;
     }
-    return ['javascript', 'vbscript', 'file'].includes(protocol) ? null : url;
+    // Allow-list: embeds only ever need these schemes. Anything else
+    // (including schemes a deny-list might forget) is rejected.
+    return protocol === 'http' || protocol === 'https' || protocol === 'blob' ? url : null;
 }
 
 /* ------------------------------------------------------------------ */
