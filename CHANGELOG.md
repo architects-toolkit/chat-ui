@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+### Patch Changes
+
+- [#19](https://github.com/architects-toolkit/chat-ui/pull/19) [`a1993c7`](https://github.com/architects-toolkit/chat-ui/commit/a1993c7588133906fb297eef6306a55253bc45cb) Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Sanitize attachment-preview URLs at the image sink with `safeEmbedUrl` so a host-supplied attachment URL that bypasses creation-time validation can never reach the DOM with an unsafe scheme (CodeQL js/xss-through-dom).
+
 ## 0.2.1
 
 ### Patch Changes
