@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3
+
+### Patch Changes
+
+- [#21](https://github.com/architects-toolkit/chat-ui/pull/21) [`005ccef`](https://github.com/architects-toolkit/chat-ui/commit/005ccefeb4282fbd0b0331eae6992babecb07720) Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Harden `safeEmbedUrl` to an explicit scheme allow-list (`http`, `https`, `blob`, raster `data:` media) instead of a deny-list, so never-needed schemes can no longer reach media/embed sinks even if a future scheme-abuse vector appears.
+
 ## 0.2.2
 
 ### Patch Changes
