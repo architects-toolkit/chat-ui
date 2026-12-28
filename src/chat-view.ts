@@ -331,8 +331,19 @@ export function createChatView(container: HTMLElement, options: ChatViewOptions)
                         p?.revoke();
                         return;
                     }
+                    // Sanitize at the sink: previews are normally locally
+                    // generated blob:/data:image URLs or isSafeUrl-approved
+                    // attachment URLs, but the assignment must not depend on
+                    // upstream discipline alone — a host-supplied attachment
+                    // URL bypassing creation-time validation can never reach
+                    // the DOM as an unsafe scheme.
+                    const src = safeEmbedUrl(p.url);
+                    if (!src) {
+                        p.revoke();
+                        return;
+                    }
                     previews.push(p);
-                    img.src = p.url;
+                    img.src = src;
                 });
                 chip.appendChild(img);
             } else {

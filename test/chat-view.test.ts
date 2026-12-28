@@ -151,6 +151,19 @@ describe('createChatView', () => {
         expect(host.querySelector('.cui-attachments.visible')).toBeNull();
     });
 
+    it('never assigns an unsafe host-supplied attachment URL to the preview img (xss-through-dom)', async () => {
+        const { host, view } = mount({}, { attachments: true });
+        view.stageAttachments([{ kind: 'image', name: 'evil.png', url: 'javascript:alert(1)' }]);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const img = host.querySelector<HTMLImageElement>('.cui-attachment-thumb');
+        if (img) expect(img.getAttribute('src')).toBeNull();
+        // safe blob/data-image URLs still render
+        view.stageAttachments([{ kind: 'image', name: 'ok.png', url: 'blob:https://host/123' }]);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const imgs = Array.from(host.querySelectorAll<HTMLImageElement>('.cui-attachment-thumb'));
+        expect(imgs.some((i) => i.getAttribute('src') === 'blob:https://host/123')).toBe(true);
+    });
+
     it('clicks the built-in file input when requestAttachments is absent', () => {
         const { host } = mount({}, { attachments: true });
         const fileInput = host.querySelector<HTMLInputElement>('input[type="file"]')!;
